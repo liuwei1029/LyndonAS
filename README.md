@@ -4,13 +4,13 @@
 
 ## 运行
 
-需要 Wolfram Language / Mathematica；本机使用 15.0.1。无需 NCAlgebra 或其他外部包。在新内核运行：
+需要 Wolfram Language / Mathematica，已在 15.0.1 验证。无需 NCAlgebra 或其他外部包。下载或克隆仓库后，在新内核中运行：
 
 ```wolfram
-Get["/Users/liuwei/Project/LyndonAS/RunConstructionSuper.wl"]
+Get["/path/to/LyndonAS/RunConstructionSuper.wl"]
 ```
 
-换机器时修改路径。只需编辑入口顶部配置：
+将 `/path/to/LyndonAS` 替换为仓库所在目录。入口会自动从自身所在目录加载依赖。只需编辑入口顶部配置：
 
 ```wolfram
 alphabetSize = 2;
