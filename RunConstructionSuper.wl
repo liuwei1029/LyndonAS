@@ -5,11 +5,8 @@ projectDirectory = DirectoryName[$InputFileName];
 If[projectDirectory === "", projectDirectory = NotebookDirectory[]];
 Get[FileNameJoin[{projectDirectory, "LyndonASSuper.wl"}]];
 
-
-
 (* ::Section:: *)
-(* 1. Configuration: the default example has |U|=6 and three original generators. *)
-
+(* 1. Configuration: the default example has |U|=4 and two original generators. *)
 
 alphabetSize = 2;
 U = {{1}, {2, 1},{2,2,1},{2}};
@@ -27,11 +24,8 @@ reduceTimeLimit = 600;
 maxReductions = 1000000;
 printSuperRules = True;
 
-
-
 (* ::Section:: *)
 (* 2. Each stage has its own limit. Failure/timeout is NEVER reported as no solutions. *)
-
 
 SetAttributes[superStage, HoldRest];
 superStage[name_, expression_, seconds_] := Module[{answer},
@@ -97,6 +91,4 @@ Print["Equation counts (raw super, after saturation): ", superEquationCounts];
 Print["Solution: ", With[{s = Lookup[superRunResult, "Solution", Missing["NotComputed"]]},
   If[AssociationQ[s], s["Result"], s]]];
 Print["Calculation status: ", superRunSummary];
-
-
 

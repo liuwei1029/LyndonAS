@@ -1,62 +1,38 @@
 # LyndonAS
 
-Construct multihomogeneous families of algebras from Lyndon closed sets in Wolfram Language / Mathematica, compute PBW / Gröbner conditions, and solve for the parameters.
+从 Lyndon 闭集构造多重次数齐次代数，通过超级字母三元重叠和原关系兼容条件计算 Gröbner 条件，再进行系数理想饱和与参数求解。
 
-## Quick start
+## 运行
 
-Open `RunConstructionSuper.wl` in Mathematica, edit the configuration at the top, and run it. Alternatively, evaluate the following in a fresh kernel:
+需要 Wolfram Language / Mathematica；本机使用 15.0.1。无需 NCAlgebra 或其他外部包。在新内核运行：
 
 ```wolfram
-Get["/path/to/LyndonAS/RunConstructionSuper.wl"]
+Get["/Users/liuwei/Project/LyndonAS/RunConstructionSuper.wl"]
 ```
 
-Replace the path with the location of your local repository. The main configuration options are:
+换机器时修改路径。只需编辑入口顶部配置：
 
 ```wolfram
-alphabetSize = 3;
-U = {{1}, {2, 1}, {2}, {3, 1}, {3, 2}, {3}};
+alphabetSize = 2;
+U = {{1}, {2, 1}, {2, 2, 1}, {2}};
 letterDegrees = ConstantArray[1, alphabetSize];
 braidingMatrix = Automatic;
 tailMode = "Kharchenko";
 extraConditions = True;
 ```
 
-The entry script in the repository contains the current working configuration; the configuration above is an optional six-element example. When changing `alphabetSize`, also update `U` and `letterDegrees`.
+字母编号从小到大排列；词采用大于所有真后缀的 Lyndon 约定。U 必须包含所有单字母且对 Lyndon 因子闭合。改变字母数时同步修改 U 和次数。Automatic 生成 q11、q12 等符号参数，所有辫子系数要求非零。使用精确数，避免机器小数。
 
-Use `extraConditions` to impose additional relations such as `q11 == q22`. Setting the tail mode to `"None"` changes the parameter family under consideration; it is not merely a performance option.
+`extraConditions` 可加入参数等式。`tailMode = "None"` 会改变所研究的代数族。`runSaturation`、`runReduce` 控制饱和与求解；各阶段的 `*TimeLimit` 以秒计，`maxReductions` 限制约化次数。
 
-The entry script prints only the commutation relations, the number of equations, the solution, and the completion or timeout status. Full results and checkpoints are saved locally and excluded from version control. `Solution: False` means that there is no solution; timeouts are reported separately.
+## 文件与结果
 
-## Files
+- `RunConstructionSuper.wl`：唯一运行入口、配置及结果保存。
+- `LyndonASSuper.wl`：超级字母转换、三元重叠与原关系兼容性检查。
+- `LyndonAS.wl`：词运算、原始关系构造、系数饱和、求解及条件性不变量。
 
-| File | Purpose |
-|---|---|
-| `LyndonAS.wl` | Lyndon words, reduction on the original alphabet, saturation of coefficient ideals, and parameter solving |
-| `LyndonASSuper.wl` | Cached reductions, superletter commutation rules, and triple-ambiguity conditions |
-| `RunConstructionSuper.wl` | Recommended entry script |
-| `RunConstructionSaturated.wl` | Original algorithm with saturation by nonzero parameters |
-| `RunConstruction.wl` | Original entry script |
-| `ArbitraryGenerators.wl` | Example families with an arbitrary number of generators |
-| `EnumerateClosedSets.wl` | Enumeration of finite Lyndon closed sets |
-| `Tests.wlt`, `SaturationTests.wlt`, `SuperTests.wlt` | Regression tests and cross-checks |
+运行会在入口所在目录生成 `construction-result-super.wl` 和两个 `super-*-checkpoint.wl` 文件。完整结果可用 Get 读取。输出包含交换关系、方程数、解和完成状态。`Solution: False` 表示无解；超时或失败不代表无解，须查看状态。结果文件已加入 Git 忽略列表。
 
-Detailed documentation (in Chinese): [Superletter algorithm](SUPER-ALGORITHM.zh.md), [Original implementation](README.zh.md), [Saturation](SATURATION.zh.md), [Examples with arbitrary numbers of generators](ARBITRARY-GENERATORS.zh.md), and [Six-element closed sets on two letters](closed-sets-n2-size6.md). Some absolute paths in these documents are examples from the development machine; replace them with your local paths.
+约化使用首一关系，不除以参数表达式；超级字母检查同时保留原关系兼容条件。参数求解在复数域进行。全局维数、GK 维数及 Hilbert 级数的结论以 Gröbner 条件及相应 Kharchenko 定理假设成立为前提。
 
-## Environment and validation
-
-Validated in Mathematica 14.2. The superletter entry script does not require NCAlgebra; the independent cross-checks in the original tests use NCAlgebra 6.
-
-```wolfram
-dir = "/path/to/LyndonAS";
-TestReport[FileNameJoin[{dir, #}] & /@
-  {"Tests.wlt", "SaturationTests.wlt", "SuperTests.wlt"}]
-```
-
-The latest reported validation passed 40 tests, including cross-checks at 30 exact parameter points covering all 15 six-element closed sets on two letters. Performance results are recorded in `super-benchmark-results.wl`. Timed-out cases are explicitly marked as `Missing["SaturationTimeLimit"]` and do not count as successful validation.
-
-Generating coefficient conditions, computing commutative Gröbner bases for the coefficient equations, and running `Reduce` can each be time-consuming. Conclusions about dimensions and AS regularity are conditional on the relevant mathematical hypotheses and Gröbner conditions being satisfied.
-
-## References
-
-- G.-S. Zhou, D.-M. Lu, [Lyndon words for Artin-Schelter regular algebras](https://arxiv.org/abs/1403.0385), Lemma 3.3.
-- T. Gateva-Ivanova, [Algebras defined by Lyndon words and Artin-Schelter regularity](https://arxiv.org/abs/1905.11281).
+算法依据：Zhou–Lu, [Lyndon words for Artin-Schelter regular algebras](https://arxiv.org/abs/1403.0385), Lemma 3.3。

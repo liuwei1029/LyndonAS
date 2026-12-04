@@ -1,7 +1,6 @@
 (* ::Package:: *)
 (* Exact, specialization-safe Lyndon/Kharchenko construction.
    Words are lists of letter indices; sparse polynomials are {{word, coefficient}, ...}.
-   NCAlgebra 6 is loaded only by NCExpressions / VerifyWithNCAlgebra.
    Coefficient equations are computed over Q[parameters], never its fraction field. *)
 
 BeginPackage["LyndonAS`"];
@@ -15,15 +14,8 @@ PhiClosedSet::usage = "PhiClosedSet[U,n] computes the complete finite set Phi(U)
 KharchenkoTails::usage = "KharchenkoTails[w,n,mode] enumerates ALL same-multidegree tails satisfying mode (default Kharchenko).";
 BraidedBracket::usage = "BraidedBracket[w,q] returns the sparse polynomial [w]_c for diagonal braiding q.";
 BuildConstruction::usage = "BuildConstruction[U, options] builds every generic f_w and its bracket, with monic rules.";
-CriticalAmbiguities::usage = "CriticalAmbiguities[heads] enumerates intersection, self-overlap and inclusion ambiguities.";
-NormalForm::usage = "NormalForm[p,rules,degrees,maxSteps] completely reduces a sparse polynomial using monic rules.";
-GroebnerConditions::usage = "GroebnerConditions[data,maxSteps] returns necessary and sufficient polynomial conditions for the ORIGINAL G to be a Groebner basis.";
 SolveCoefficientConditions::usage = "SolveCoefficientConditions[report,extra,seconds] applies Reduce over Complexes to all parameters, including q_ij != 0.";
 SaturateCoefficientConditions::usage = "SaturateCoefficientConditions[report,q,extra,seconds] compresses coefficient equations using t Product[q_ij]-1 and eliminates t, retaining nonzero constraints. Timeout preserves the original equations.";
-VerifySpecialization::usage = "VerifySpecialization[data,rules] substitutes parameters and recomputes all critical remainders.";
-ToNCExpression::usage = "ToNCExpression[sparse,letters] converts a sparse polynomial to an NCAlgebra expression (load NCAlgebra first).";
-NCExpressions::usage = "NCExpressions[data] loads NCAlgebra, constructs f and braided G directly with NCExpand, and checks against the sparse calculation.";
-VerifyWithNCAlgebra::usage = "VerifyWithNCAlgebra[data,exactParameterRules,iterations] checks an exact specialization using both critical pairs and NCMakeGB.";
 ConstructionInvariants::usage = "ConstructionInvariants[data,t] gives the PBW Hilbert series and dimensions, conditional on the Groebner conditions.";
 
 Begin["`Private`"];
@@ -109,8 +101,6 @@ scale[p_List, s_] := normalize[({First[#], s Last[#]} & /@ p)];
 add[p_List, q_List] := normalize[Join[p, q]];
 multiply[p_List, q_List] := normalize@Flatten[
   Table[{Join[a[[1]], b[[1]]], a[[2]] b[[2]]}, {a, p}, {b, q}], 1];
-surround[p_List, left_List, right_List] :=
-  ({Join[left, First[#], right], Last[#]} & /@ p);
 braid[u_List, v_List, q_List] := Times @@ Flatten[Table[q[[i, j]], {i, u}, {j, v}]];
 
 BraidedBracket[w_List, q_List] := Module[{br},
@@ -183,61 +173,6 @@ BuildConstruction[u_List, OptionsPattern[]] := Module[
     "BraidingCondition" -> And @@ (# != 0 & /@ Flatten[q])|>
 ];
 
-CriticalAmbiguities[heads_List] := Module[{out = {}, u, v, k, p},
-  Do[u = heads[[i]]; v = heads[[j]];
-    Do[If[Take[u, -k] === Take[v, k],
-      AppendTo[out, <|"Kind" -> "Intersection", "LeftIndex" -> i, "RightIndex" -> j,
-        "Word" -> Join[u, Drop[v, k]], "LeftPrefix" -> {}, "LeftSuffix" -> Drop[v, k],
-        "RightPrefix" -> Drop[u, -k], "RightSuffix" -> {}|>]],
-      {k, 1, Min[Length[u], Length[v]] - 1}];
-    Do[If[Take[u, {p, p + Length[v] - 1}] === v && !(i == j && p == 1),
-      AppendTo[out, <|"Kind" -> "Inclusion", "LeftIndex" -> i, "RightIndex" -> j,
-        "Word" -> u, "LeftPrefix" -> {}, "LeftSuffix" -> {},
-        "RightPrefix" -> Take[u, p - 1], "RightSuffix" -> Drop[u, p + Length[v] - 1]|>]],
-      {p, 1, Length[u] - Length[v] + 1}],
-    {i, Length[heads]}, {j, Length[heads]}]; out
-];
-
-NormalForm[polynomial_List, rules_List, degrees_List, maxSteps_: 100000] := Module[
-  {p = normalize[polynomial], steps = 0, hit, w, coefficient, head, location, term,
-   done = Unique["normalForm"]},
-  Catch[While[p =!= {},
-    p = Sort[p, degreeLess[First[#2], First[#1], degrees] &];
-    hit = Catch[
-      Do[w = p[[i, 1]]; head = rules[[j]]["Head"];
-        Do[If[Take[w, {k, k + Length[head] - 1}] === head,
-          Throw[{i, j, k}, "hit"]], {k, 1, Length[w] - Length[head] + 1}],
-        {i, Length[p]}, {j, Length[rules]}]; None, "hit"];
-    If[hit === None, Throw[p, done]];
-    If[++steps > maxSteps, Throw[Failure["ReductionLimit", <|"Steps" -> steps,
-      "Hint" -> "No Groebner verdict was made; increase maxSteps."|>], done]];
-    term = hit[[1]]; location = hit[[3]]; w = p[[term, 1]]; coefficient = p[[term, 2]];
-    head = rules[[hit[[2]]]]["Head"];
-    p = add[Delete[p, term], scale[surround[rules[[hit[[2]]]]["Tail"],
-      Take[w, location - 1], Drop[w, location + Length[head] - 1]], coefficient]];
-  ]; {}, done]
-];
-
-GroebnerConditions[data_Association, maxSteps_: 100000] := Module[
-  {ambiguities, remainders = {}, compositions = {}, s, nf, polynomials, condition,
-   reductionResult, failed = Unique["criticalPair"]},
-  ambiguities = CriticalAmbiguities[data["Phi"]];
-  reductionResult = Catch[Do[s = add[surround[data["G"][[a["LeftIndex"]]], a["LeftPrefix"], a["LeftSuffix"]],
-      scale[surround[data["G"][[a["RightIndex"]]], a["RightPrefix"], a["RightSuffix"]], -1]];
-    nf = NormalForm[s, data["Rules"], data["LetterDegrees"], maxSteps];
-    If[FailureQ[nf], Throw[nf, failed]];
-    AppendTo[compositions, s]; AppendTo[remainders, nf], {a, ambiguities}], failed];
-  If[FailureQ[reductionResult], Return[reductionResult]];
-  polynomials = DeleteDuplicates[Factor /@ Flatten[(Last /@ # &) /@ remainders]];
-  polynomials = Select[polynomials, # =!= 0 &];
-  condition = (And @@ (# == 0 & /@ polynomials)) && data["BraidingCondition"];
-  <|"Parameters" -> data["Parameters"], "Ambiguities" -> ambiguities,
-    "Compositions" -> compositions, "Remainders" -> remainders,
-    "CoefficientPolynomials" -> polynomials, "Equations" -> (# == 0 & /@ polynomials),
-    "BraidingCondition" -> data["BraidingCondition"], "Condition" -> condition,
-    "Meaning" -> "Necessary and sufficient for the original monic G to be a Groebner basis; q_ij are nonzero."|>
-];
-
 SaturateCoefficientConditions[report_Association, q_List, extra_: True, seconds_: 60] := Module[
   {out = report, auxiliary = Unique["inverseBraiding"], product = Times @@ Flatten[q],
    clauses, equalities, variables, gb, reduced, originalCondition},
@@ -276,93 +211,8 @@ SolveCoefficientConditions[report_Association, extra_: True, seconds_: 60] := Mo
     "ExactInputCondition" -> (report["Condition"] && extra), "Domain" -> Complexes|>
 ];
 
-specialize[data_Association, substitutions_List] := Module[{d = data, g, q},
-  q = data["BraidingMatrix"] /. substitutions;
-  g = normalize /@ (data["G"] /. substitutions);
-  AssociateTo[d, {"BraidingMatrix" -> q, "F" -> (normalize /@ (data["F"] /. substitutions)),
-    "G" -> g, "Rules" -> Table[<|"Head" -> data["Phi"][[i]],
-      "Tail" -> scale[Select[g[[i]], First[#] =!= data["Phi"][[i]] &], -1]|>, {i, Length[g]}],
-    "BraidingCondition" -> And @@ (# != 0 & /@ Flatten[q]),
-    "Parameters" -> Variables[Join[Flatten[q], Flatten[(Last /@ # &) /@ g]]]}];
-  d
-];
-
-VerifySpecialization[data_Association, substitutions_List] := Module[{d, report, verdict},
-  If[!And @@ (MatchQ[#, Rule[_Symbol, _]] & /@ substitutions),
-    Return[Failure["SymbolParameterRulesRequired", <||>]]];
-  d = specialize[data, substitutions];
-  If[!FreeQ[{d["G"], d["BraidingMatrix"]}, _Real | Indeterminate | _DirectedInfinity],
-    Return[Failure["ExactFiniteCoefficientsRequired", <||>]]];
-  report = GroebnerConditions[d];
-  If[FailureQ[report], Return[report]];
-  verdict = FullSimplify[report["Condition"]];
-  <|"IsGroebnerBasis" -> Which[TrueQ[verdict], True, verdict === False, False, True, Missing["Undetermined"]],
-    "ResidualCondition" -> verdict, "Report" -> report|>
-];
-
-(* Resolve NCAlgebra exports AFTER loading its contexts; avoid creating shadow symbols. *)
-nc[name_String] := ToExpression[name, InputForm];
-loadNC[] := Module[{},
-  Quiet[Needs["NCAlgebra`"]];
-  If[!MemberQ[$Packages, "NCAlgebra`"],
-    Quiet[Check[Get["NC`"], Null]];
-    Quiet[Needs["NCAlgebra`"]];
-    If[!MemberQ[$Packages, "NCAlgebra`"],
-      Return[Failure["NCAlgebraNotInstalled", <|"Documentation" -> "https://github.com/NCAlgebra/NC#installing-ncalgebra"|>]]]];
-  Quiet[Needs["NCGBX`"]];
-  If[!MemberQ[$Packages, "NCGBX`"],
-    Return[Failure["NCGBXNotInstalled", <||>]]]; True
-];
-ncWord[{}, letters_List] := 1;
-ncWord[w_List, letters_List] := If[Length[w] == 1, letters[[First[w]]],
-  NonCommutativeMultiply @@ letters[[w]]];
-ToNCExpression[p_List, letters_List] := Total[(Last[#] ncWord[First[#], letters] & /@ p)];
-
-NCExpressions[data_Association] := Module[{loaded, letters, q, b, f, g, checks, coefficients},
-  loaded = loadNC[]; If[FailureQ[loaded], Return[loaded]];
-  letters = data["Letters"]; q = data["BraidingMatrix"];
-  Apply[nc["SetNonCommutative"], letters];
-  coefficients = DeleteDuplicates@Join[data["Parameters"], Variables[Flatten[q]]];
-  If[coefficients =!= {}, Apply[nc["SetCommutative"], coefficients]];
-  b[{}] = 1;
-  b[w_List] := b[w] = Module[{s, left, right},
-    If[Length[w] == 1, Return[letters[[First[w]]]]];
-    If[LyndonWordQ[w], s = ShirshovSplit[w]; left = b[s[[1]]]; right = b[s[[2]]];
-      nc["NCExpand"][left ** right - braid[s[[1]], s[[2]], q] right ** left],
-      nc["NCExpand"][NonCommutativeMultiply @@ (b /@ LyndonDecomposition[w])]]];
-  f = ToNCExpression[#, letters] & /@ data["F"];
-  g = (nc["NCExpand"][Total[(Last[#] b[First[#]] & /@ #)]] &) /@ data["F"];
-  checks = MapThread[TrueQ[Expand[nc["NCExpand"][#1 - ToNCExpression[#2, letters]]] === 0] &, {g, data["G"]}];
-  If[!And @@ checks, Return[Failure["BracketImplementationsDisagree", <|"Checks" -> checks|>]]];
-  <|"F" -> f, "G" -> g, "PBWGenerators" -> (b /@ data["U"]), "BracketChecks" -> checks|>
-];
-
-VerifyWithNCAlgebra[data_Association, substitutions_List, iterations_: 20] := Module[
-  {d, test, expressions, gb, headsMatch},
-  If[!And @@ (MatchQ[#, Rule[_Symbol, _]] & /@ substitutions),
-    Return[Failure["SymbolParameterRulesRequired", <||>]]];
-  d = specialize[data, substitutions];
-  If[d["Parameters"] =!= {} || !FreeQ[{d["G"], d["BraidingMatrix"]}, _Real],
-    Return[Failure["ExactSpecializationRequired", <|
-      "RemainingParameters" -> d["Parameters"],
-      "Hint" -> "Assign exact values to all parameters for this NCMakeGB cross-check. Symbolic branches are described by GroebnerConditions."|>]]];
-  test = VerifySpecialization[d, {}]; If[FailureQ[test], Return[test]];
-  If[!TrueQ[test["IsGroebnerBasis"]], Return[test]];
-  expressions = NCExpressions[d]; If[FailureQ[expressions], Return[expressions]];
-  nc["ClearMonomialOrder"][];
-  (* ONE list means graded lex. Passing the letters as separate arguments would mean elimination order. *)
-  Apply[nc["SetMonomialOrder"], {d["Letters"]}];
-  gb = Check[nc["NCMakeGB"][expressions["G"], iterations], $Failed];
-  If[gb === $Failed || !ListQ[gb] || !And @@ (MatchQ[#, _Rule] & /@ gb),
-    Return[Failure["NCMakeGBNotCertified", <|"DiamondCheck" -> test,
-      "Hint" -> "NCMakeGB failed or emitted a message (including an iteration cutoff); inspect the kernel output."|>]]];
-  headsMatch = Sort[First /@ gb] === Sort[ncWord[#, d["Letters"]] & /@ d["Phi"]];
-  <|"IsGroebnerBasis" -> True, "NCLeadingWordsMatch" -> headsMatch,
-    "CrossCheckPassed" -> headsMatch, "NCGroebnerBasis" -> gb, "DiamondCheck" -> test|>
-];
-
 ConstructionInvariants[data_Association, t_] := <|
-  "Status" -> "Conditional on GroebnerConditions and the hypotheses of the manuscript's Kharchenko theorem",
+  "Status" -> "Conditional on the super-letter Groebner conditions and the hypotheses of the manuscript's Kharchenko theorem",
   "GlobalDimension" -> Length[data["U"]], "GKDimension" -> Length[data["U"]],
   "HilbertSeries" -> Times @@ (1/(1 - t^wordDegree[#, data["LetterDegrees"]]) & /@ data["U"]),
   "PBWGeneratorWords" -> data["U"]|>;
