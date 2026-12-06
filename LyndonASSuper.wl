@@ -11,12 +11,12 @@ SuperExpression::usage = "SuperExpression[sparse,superConstruction] displays a p
 
 Begin["`Private`"];
 
-norm[p_List] := Select[({#[[1, 1]], Expand[Total[#[[All, 2]]]]} & /@
-  GatherBy[p, First]), Last[#] =!= 0 &];
+norm[{}] := {};
+norm[p_List] := KeyValueMap[List, Select[Expand /@ Merge[Rule @@@ p, Total], # =!= 0 &]];
 sc[p_List, c_] := ({First[#], c Last[#]} & /@ p);
 plus[p_List, r_List] := norm[Join[p, r]];
-times[p_List, r_List] := norm[Flatten[
-  Table[{Join[a[[1]], b[[1]]], a[[2]] b[[2]]}, {a, p}, {b, r}], 1]];
+times[p_List, r_List] := If[p === {} || r === {}, {},
+  norm[Flatten[Table[{Join[a[[1]], b[[1]]], a[[2]] b[[2]]}, {a, p}, {b, r}], 1]]];
 key[w_List] := StringRiffle[ToString /@ w, ","];
 qword[u_List, v_List, q_List] := Times @@ Flatten[Table[q[[i, j]], {i, u}, {j, v}]];
 less[a_List, b_List, degrees_List] := With[{da = Total[degrees[[a]]], db = Total[degrees[[b]]]},
@@ -134,7 +134,7 @@ SuperGroebnerConditions[data_Association, OptionsPattern[]] := Block[{$Recursion
     Return[Failure["InvalidReductionLimit", <||>]]];
   reducer = makeReducer[data["SuperRules"], limit, tag];
   letter[i_] := {{{i}, 1}};
-  triples = Reverse /@ Subsets[Range[d], {3}];
+  triples = SortBy[Reverse /@ Subsets[Range[d], {3}], Total[data["SuperDegrees"][[#]]] &];
   result = CheckAbort[Catch[
     Do[With[{i = t[[1]], j = t[[2]], k = t[[3]]},
       jpoly = norm[Join[

@@ -76,10 +76,15 @@ PhiClosedSet[u_List, n_Integer] := Module[{valid, candidates},
     And @@ (MemberQ[u, #] & /@ properLyndonFactors[#]) &], LyndonLess]
 ];
 
-multisetWords[counts_List] := If[Total[counts] == 0, {{}},
+boundedMultisetWords[counts_List, w_List, prefix_List, strictlyLess_] := Module[
+  {pos = Length[prefix] + 1, maxLetter},
+  If[Total[counts] == 0, Return[{prefix}]];
+  maxLetter = If[strictlyLess, Length[counts], w[[pos]]];
   Flatten[Table[If[counts[[i]] == 0, {},
-    Prepend[#, i] & /@ multisetWords[ReplacePart[counts, i -> counts[[i]] - 1]]],
-    {i, Length[counts]}], 1]];
+    boundedMultisetWords[ReplacePart[counts, i -> counts[[i]] - 1], w,
+      Append[prefix, i], strictlyLess || i < w[[pos]]]],
+    {i, maxLetter}], 1]
+];
 
 KharchenkoTails[w_List, n_Integer, mode_: "Kharchenko"] := Module[{bound},
   If[!LyndonWordQ[w], Return[Failure["NotLyndon", <|"Word" -> w|>]]];
@@ -89,7 +94,7 @@ KharchenkoTails[w_List, n_Integer, mode_: "Kharchenko"] := Module[{bound},
     "TriangularKharchenko", If[Length[w] < 2, Return[{}], First@ShirshovSplit[w]],
     "QuasiTriangularKharchenko", If[Length[w] < 2, Return[{}], Last@ShirshovSplit[w]],
     _, Return[Failure["UnknownTailMode", <|"Mode" -> mode|>]]];
-  Sort[Select[multisetWords[multidegree[w, n]],
+  Sort[Select[boundedMultisetWords[multidegree[w, n], w, {}, False],
     # =!= w && LyndonLess[#, w] &&
       And @@ (LyndonLess[#, bound] & /@ LyndonDecomposition[#]) &], LyndonLess]
 ];
@@ -173,9 +178,19 @@ BuildConstruction[u_List, OptionsPattern[]] := Module[
     "BraidingCondition" -> And @@ (# != 0 & /@ Flatten[q])|>
 ];
 
+stripMonomialFactors[poly_, nonzeroVars_List] := Module[{p = Expand[poly], e},
+  If[p === 0, Return[0]];
+  Do[
+    e = Exponent[p, v, Min];
+    If[IntegerQ[e] && e > 0, p = Expand[p / v^e]],
+    {v, nonzeroVars}];
+  Last[FactorTermsList[p]]
+];
+
 SaturateCoefficientConditions[report_Association, q_List, extra_: True, seconds_: 60] := Module[
   {out = report, auxiliary = Unique["inverseBraiding"], product = Times @@ Flatten[q],
-   clauses, equalities, variables, gb, reduced, originalCondition},
+   clauses, equalities, variables, nonzeroVars, stripped, batches, curGB = {}, batch,
+   gb, reduced, originalCondition},
   clauses = If[Head[extra] === And, List @@ extra, {extra}];
   equalities = (Subtract @@ # &) /@ Select[clauses, MatchQ[#, _Equal] && Length[#] == 2 &];
   variables = DeleteDuplicates@Join[report["Parameters"], Cases[Variables[equalities], _Symbol]];
@@ -185,10 +200,29 @@ SaturateCoefficientConditions[report_Association, q_List, extra_: True, seconds_
   If[!PolynomialQ[product, variables] || !FreeQ[{product, equalities}, _Real],
     Return[Failure["ExactPolynomialSaturationRequired", <||>]]];
   originalCondition = report["Condition"] && extra;
-  gb = TimeConstrained[
-    Check[GroebnerBasis[Join[report["CoefficientPolynomials"], equalities,
-      {auxiliary product - 1}], Prepend[variables, auxiliary],
-      MonomialOrder -> Lexicographic], $Failed], seconds, Missing["TimeLimit"]];
+  nonzeroVars = DeleteDuplicates[Select[Flatten[q], MatchQ[#, _Symbol] &]];
+  gb = TimeConstrained[Module[{},
+    stripped = DeleteDuplicates[Select[
+      stripMonomialFactors[#, nonzeroVars] & /@ Join[report["CoefficientPolynomials"], equalities],
+      # =!= 0 &]];
+    If[AnyTrue[stripped, NumberQ[#] && # =!= 0 &], Return[{1}]];
+    stripped = SortBy[stripped, {LeafCount[#], ByteCount[#]} &];
+    batches = Partition[stripped, UpTo[6]];
+    Do[
+      batch = If[curGB === {}, b,
+        DeleteDuplicates[Select[
+          stripMonomialFactors[Last[PolynomialReduce[#, curGB, variables,
+            MonomialOrder -> DegreeReverseLexicographic]], nonzeroVars] & /@ b,
+          # =!= 0 &]]];
+      If[batch === {}, Continue[]];
+      If[AnyTrue[batch, NumberQ[#] && # =!= 0 &], curGB = {1}; Break[]];
+      curGB = Check[GroebnerBasis[Join[curGB, batch, {auxiliary product - 1}],
+        variables, {auxiliary}, MonomialOrder -> EliminationOrder], $Failed];
+      If[!ListQ[curGB], Break[]];
+      curGB = DeleteDuplicates[Select[stripMonomialFactors[#, nonzeroVars] & /@ curGB, # =!= 0 &]];
+      If[AnyTrue[curGB, NumberQ[#] && # =!= 0 &], curGB = {1}; Break[]],
+      {b, batches}];
+    curGB], seconds, Missing["TimeLimit"]];
   AssociateTo[out, {"OriginalCoefficientPolynomials" -> report["CoefficientPolynomials"],
     "OriginalCondition" -> originalCondition, "Parameters" -> variables,
     "Condition" -> originalCondition, "ExtraConditions" -> extra,
@@ -204,6 +238,9 @@ SaturateCoefficientConditions[report_Association, q_List, extra_: True, seconds_
 ];
 
 SolveCoefficientConditions[report_Association, extra_: True, seconds_: 60] := Module[{answer},
+  If[AnyTrue[Lookup[report, "CoefficientPolynomials", {}], NumberQ[#] && # =!= 0 &],
+    Return[<|"Result" -> False, "Solved" -> True,
+      "ExactInputCondition" -> (report["Condition"] && extra), "Domain" -> Complexes|>]];
   answer = TimeConstrained[
     Reduce[report["Condition"] && extra, report["Parameters"], Complexes],
     seconds, Missing["TimeLimit"]];

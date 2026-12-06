@@ -27,11 +27,20 @@ extraConditions = True;
 
 ## 文件与结果
 
-- `RunConstructionSuper.wl`：唯一运行入口、配置及结果保存。
+- `RunConstructionSuper.wl`：单算例运行入口、配置及结果保存。
 - `LyndonASSuper.wl`：超级字母转换、三元重叠与原关系兼容性检查。
 - `LyndonAS.wl`：词运算、原始关系构造、系数饱和、求解及条件性不变量。
+- `dim5/`：5 维全部 3 个闭集（`D5_1`–`D5_3`）的批量验算脚本 `RunDim5All.wl`、汇总表及完整计算结果。
+- `dim6/`：6 维全部 8 个闭集（`N1`–`N8`）的批量验算脚本 `RunDim6All.wl`、汇总表及完整计算结果。
 
-运行会在入口所在目录生成 `construction-result-super.wl` 和两个 `super-*-checkpoint.wl` 文件。完整结果可用 Get 读取。输出包含交换关系、方程数、解和完成状态。`Solution: False` 表示无解；超时或失败不代表无解，须查看状态。结果文件已加入 Git 忽略列表。
+批量复现 5 维或 6 维结果：
+
+```wolfram
+Get["/path/to/LyndonAS/dim5/RunDim5All.wl"]
+Get["/path/to/LyndonAS/dim6/RunDim6All.wl"]
+```
+
+运行单算例会在入口所在目录生成 `construction-result-super.wl` 和两个 `super-*-checkpoint.wl` 文件。完整结果可用 `Get` 读取。输出包含交换关系、方程数、解和完成状态。`Solution: False` 表示无解；超时或失败不代表无解，须查看状态。临时检查点文件已加入 Git 忽略列表。
 
 约化使用首一关系，不除以参数表达式；超级字母检查同时保留原关系兼容条件。参数求解在复数域进行。全局维数、GK 维数及 Hilbert 级数的结论以 Gröbner 条件及相应 Kharchenko 定理假设成立为前提。
 
