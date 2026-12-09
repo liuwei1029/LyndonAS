@@ -32,12 +32,14 @@ extraConditions = True;
 - `LyndonAS.wl`：词运算、原始关系构造、系数饱和、求解及条件性不变量。
 - `dim5/`：5 维全部 3 个闭集（`D5_1`–`D5_3`）的批量验算脚本 `RunDim5All.wl`、汇总表及完整计算结果。
 - `dim6/`：6 维全部 8 个闭集（`N1`–`N8`）的批量验算脚本 `RunDim6All.wl`、汇总表及完整计算结果。
+- `downup/`：广义 down-up 代数族（论文 Proposition 5.4 充分性，$2\leq n\leq 5$ 全部重叠组合精确符号约化为零）的 Mathematica 验证脚本 `VerifyGeneralizedDownUp.wl` 及汇总结果。
 
-批量复现 5 维或 6 维结果：
+批量复现 5 维、6 维或广义 down-up 代数族结果：
 
 ```wolfram
 Get["/path/to/LyndonAS/dim5/RunDim5All.wl"]
 Get["/path/to/LyndonAS/dim6/RunDim6All.wl"]
+Get["/path/to/LyndonAS/downup/VerifyGeneralizedDownUp.wl"]
 ```
 
 运行单算例会在入口所在目录生成 `construction-result-super.wl` 和两个 `super-*-checkpoint.wl` 文件。完整结果可用 `Get` 读取。输出包含交换关系、方程数、解和完成状态。`Solution: False` 表示无解；超时或失败不代表无解，须查看状态。临时检查点文件已加入 Git 忽略列表。

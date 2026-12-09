@@ -1,0 +1,12 @@
+{<|"n" -> 2, "UCount" -> 3, "PhiCount" -> 2, "OverlapCount" -> 1, 
+  "FailureCount" -> 0, "CachedWords" -> 4, "Passed" -> True, 
+  "ElapsedSeconds" -> 0.00893`4.402396452384522|>, 
+ <|"n" -> 3, "UCount" -> 6, "PhiCount" -> 9, "OverlapCount" -> 16, 
+  "FailureCount" -> 0, "CachedWords" -> 186, "Passed" -> True, 
+  "ElapsedSeconds" -> 0.111755`5.499811956385696|>, 
+ <|"n" -> 4, "UCount" -> 10, "PhiCount" -> 24, "OverlapCount" -> 85, 
+  "FailureCount" -> 0, "CachedWords" -> 1815, "Passed" -> True, 
+  "ElapsedSeconds" -> 3.633751`7.011900157791327|>, 
+ <|"n" -> 5, "UCount" -> 15, "PhiCount" -> 50, "OverlapCount" -> 290, 
+  "FailureCount" -> 0, "CachedWords" -> 8848, "Passed" -> True, 
+  "ElapsedSeconds" -> 49.548246`8.146573278634035|>}
