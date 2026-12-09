@@ -47,3 +47,8 @@ Get["/path/to/LyndonAS/downup/VerifyGeneralizedDownUp.wl"]
 约化使用首一关系，不除以参数表达式；超级字母检查同时保留原关系兼容条件。参数求解在复数域进行。全局维数、GK 维数及 Hilbert 级数的结论以 Gröbner 条件及相应 Kharchenko 定理假设成立为前提。
 
 算法依据：Zhou–Lu, [Lyndon words for Artin-Schelter regular algebras](https://arxiv.org/abs/1403.0385), Lemma 3.3。
+
+## Contributors
+
+- **W. Liu** ([@liuwei1029](https://github.com/liuwei1029)) — 作者与维护者，负责数学设计、代码审校与全部结果的独立验证。
+- **ChatGPT (OpenAI)** & **Gemini (Google)** — AI 协作助手，辅助参与 Wolfram Language 代码实现、测试、验证脚本编写与文档整理。
